@@ -17,14 +17,17 @@ const bufferPatternEl = must<HTMLSpanElement>("buffer-pattern");
 const bufferPreviewEl = must<HTMLSpanElement>("buffer-preview");
 const wpmInput = must<HTMLInputElement>("wpm");
 const wpmValueEl = must<HTMLOutputElement>("wpm-value");
+const gapWpmInput = must<HTMLInputElement>("gap-wpm");
+const gapWpmValueEl = must<HTMLOutputElement>("gap-wpm-value");
 const muteButton = must<HTMLButtonElement>("mute");
 const backspaceButton = must<HTMLButtonElement>("backspace");
 const clearButton = must<HTMLButtonElement>("clear");
 const chartGrid = must<HTMLDivElement>("morse-chart");
 
 const DEFAULT_WPM = 15;
+const DEFAULT_GAP_WPM = 5;
 
-const decoder = new MorseDecoder(DEFAULT_WPM);
+const decoder = new MorseDecoder(DEFAULT_WPM, DEFAULT_GAP_WPM);
 const sidetone = new Sidetone();
 const telegraphKey = new TelegraphKeyScene(sceneContainer);
 
@@ -45,10 +48,32 @@ attachInput(telegraphKey.domElement, {
 // --- Controls ---
 wpmInput.value = String(DEFAULT_WPM);
 wpmValueEl.textContent = String(DEFAULT_WPM);
+gapWpmInput.value = String(DEFAULT_GAP_WPM);
+gapWpmValueEl.textContent = String(DEFAULT_GAP_WPM);
+gapWpmInput.max = String(DEFAULT_WPM);
+
 wpmInput.addEventListener("input", () => {
   const wpm = Number(wpmInput.value);
   decoder.setWpm(wpm);
   wpmValueEl.textContent = String(wpm);
+
+  // Gap WPM can never exceed WPM: lower its ceiling and clamp the current
+  // value (in the UI and in the decoder) when needed. Read the gap value
+  // before lowering max, because assigning a smaller max auto-clamps the
+  // range input's value in the DOM.
+  const gapWpm = Number(gapWpmInput.value);
+  gapWpmInput.max = String(wpm);
+  if (gapWpm > wpm) {
+    gapWpmInput.value = String(wpm);
+    gapWpmValueEl.textContent = String(wpm);
+    decoder.setGapWpm(wpm);
+  }
+});
+
+gapWpmInput.addEventListener("input", () => {
+  const gapWpm = Number(gapWpmInput.value);
+  decoder.setGapWpm(gapWpm);
+  gapWpmValueEl.textContent = String(gapWpm);
 });
 
 muteButton.addEventListener("click", () => {

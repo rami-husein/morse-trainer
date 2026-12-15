@@ -2,8 +2,9 @@ import { describe, expect, it } from "vitest";
 import { MorseDecoder } from "./decoder";
 import { DECODE, MORSE } from "./table";
 
-// At 15 WPM: unit = 1200 / 15 = 80 ms.
+// Existing timing tests use gapWpm equal to wpm: at 15 WPM both units are 80 ms.
 // Letter gap = 3 units = 240 ms, word gap = 7 units = 560 ms.
+// Tests for a separate (slower) gapWpm live in their own describe block below.
 const UNIT = 80;
 
 /** Press the key for `duration` ms starting at `start`, returning the release time. */
@@ -48,7 +49,7 @@ describe("Morse table", () => {
 
 describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   it("classifies a short press (60 ms) as a dot and a long press (250 ms) as a dash", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     press(dec, 0, 60);
     expect(dec.buffer).toBe(".");
     press(dec, 1000, 250);
@@ -56,17 +57,17 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("treats exactly 2 units (160 ms) as a dash, and 159 ms as a dot", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     press(dec, 0, 160);
     expect(dec.buffer).toBe("-");
 
-    const dec2 = new MorseDecoder(15);
+    const dec2 = new MorseDecoder(15, 15);
     press(dec2, 0, 159);
     expect(dec2.buffer).toBe(".");
   });
 
   it("commits 'A' for '.-' after 3 units of silence", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     press(dec, 0, 40);
     const released = press(dec, 200, 200);
     expect(dec.buffer).toBe(".-");
@@ -81,7 +82,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("does not commit at 2.9 units of silence", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     press(dec, 0, 40);
     const released = press(dec, 200, 200);
 
@@ -91,7 +92,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("commits the letter and appends the word space when a single tick skips both thresholds", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     const released = press(dec, 0, 40);
     dec.tick(released + 20 * UNIT);
     expect(dec.text).toBe("E ");
@@ -99,7 +100,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("adds one space after a 7-unit word gap, and only once", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     const releasedE = press(dec, 0, 40);
     dec.tick(releasedE + 3 * UNIT);
     expect(dec.text).toBe("E");
@@ -125,14 +126,14 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("never adds a leading space when the text is empty", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     dec.tick(0);
     dec.tick(10 * UNIT);
     expect(dec.text).toBe("");
   });
 
   it("decodes 'SOS' across word gaps into 'SOS' and keeps the trailing space single", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     // S = ... at 0..; O = ---; S = ...
     let t = 0;
     let lastRelease = 0;
@@ -150,7 +151,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("cancels pending gap timing when the key is pressed again before the letter commits", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     const released = press(dec, 0, 40); // E
     dec.tick(released + 2 * UNIT); // 2 units and 1 tick: not yet committed
     expect(dec.buffer).toBe(".");
@@ -173,7 +174,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("does not commit or add spaces while the key is held", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     dec.keyDown(0);
     dec.tick(10 * UNIT);
     expect(dec.text).toBe("");
@@ -183,7 +184,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("ignores keyUp when not down and keyDown while already down", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     dec.keyUp(100);
     expect(dec.buffer).toBe("");
 
@@ -196,7 +197,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("marks an unknown pattern (7 dots) as '?'", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     let last = 0;
     for (let i = 0; i < 7; i++) {
       const start = i * 120;
@@ -209,19 +210,19 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("decodes punctuation and digits from the table", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     keyPattern(dec, 0, MORSE["?"] ?? "");
     dec.tick(5000);
     expect(dec.text).toBe("? ");
 
-    const dec2 = new MorseDecoder(15);
+    const dec2 = new MorseDecoder(15, 15);
     keyPattern(dec2, 0, MORSE["5"] ?? "");
     dec2.tick(10000);
     expect(dec2.text).toBe("5 ");
   });
 
   it("backspace clears the buffer first, then removes the last character of text", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     press(dec, 0, 40); // E
     dec.keyUp(40);
     dec.tick(300);
@@ -245,7 +246,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("clear() resets buffer, text, and pending gap state", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     const released = press(dec, 0, 40);
     dec.tick(released + 3 * UNIT);
     press(dec, 400, 40);
@@ -268,7 +269,7 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
   });
 
   it("setWpm changes thresholds: at 5 WPM (unit 240 ms) a 300 ms press is a dot", () => {
-    const dec = new MorseDecoder(15);
+    const dec = new MorseDecoder(15, 15);
     press(dec, 0, 300);
     expect(dec.buffer).toBe("-");
 
@@ -291,5 +292,129 @@ describe("MorseDecoder at 15 WPM (unit 80 ms)", () => {
     dec.keyDown(5000);
     dec.keyUp(5480);
     expect(dec.buffer).toBe("-");
+  });
+});
+
+describe("MorseDecoder with a separate gap speed (Farnsworth spacing)", () => {
+  it("decodes three 260 ms presses with 500 ms silences as 'O' (not 'TTT') at wpm 15, gapWpm 5", () => {
+    const dec = new MorseDecoder(15, 5);
+    expect(dec.unit).toBe(80); // symbol speed stays at 15 WPM
+    expect(dec.gapUnit).toBe(240); // gap speed is 5 WPM
+
+    let t = 0;
+    let lastRelease = 0;
+    for (let i = 0; i < 3; i++) {
+      lastRelease = press(dec, t, 260); // 260 ms >= 2 * 80 ms -> dash
+      // 500 ms of silence (well past the old 240 ms letter gap): must not commit.
+      dec.tick(lastRelease + 500);
+      expect(dec.text).toBe("");
+      expect(dec.buffer).toBe("-".repeat(i + 1));
+      t = lastRelease + 500;
+    }
+    // Letter gap at gapWpm 5 is 3 * 240 = 720 ms after the last release.
+    dec.tick(lastRelease + 719);
+    expect(dec.text).toBe("");
+    expect(dec.buffer).toBe("---");
+
+    dec.tick(lastRelease + 720);
+    expect(dec.text).toBe("O");
+    expect(dec.buffer).toBe("");
+  });
+
+  it("does not commit at 719 ms of silence and does commit at 720 ms at wpm 15, gapWpm 5", () => {
+    const dec = new MorseDecoder(15, 5);
+    const released = press(dec, 0, 260); // dash
+
+    dec.tick(released + 719);
+    expect(dec.buffer).toBe("-");
+    expect(dec.text).toBe("");
+
+    dec.tick(released + 720);
+    expect(dec.buffer).toBe("");
+    expect(dec.text).toBe("T");
+  });
+
+  it("adds the word space at 7 gapUnits (1680 ms at gapWpm 5), not at 1679 ms", () => {
+    const dec = new MorseDecoder(15, 5);
+    const released = press(dec, 0, 40); // dot: 40 ms < 2 * 80 ms
+
+    // Letter commit at 3 gapUnits = 720 ms.
+    dec.tick(released + 719);
+    expect(dec.text).toBe("");
+    dec.tick(released + 720);
+    expect(dec.text).toBe("E");
+
+    // Word space at 7 gapUnits = 1680 ms.
+    dec.tick(released + 1679);
+    expect(dec.text).toBe("E");
+    dec.tick(released + 1680);
+    expect(dec.text).toBe("E ");
+    dec.tick(released + 5000);
+    expect(dec.text).toBe("E ");
+  });
+
+  it("clamps gapWpm to wpm: new MorseDecoder(10, 20) uses gapWpm 10 and commits at 360 ms", () => {
+    const dec = new MorseDecoder(10, 20);
+    expect(dec.unit).toBe(120);
+    expect(dec.gapUnit).toBe(120); // effective gap WPM = min(20, 10) = 10
+
+    const released = press(dec, 0, 100); // 100 ms < 2 * 120 ms -> dot
+    expect(dec.buffer).toBe(".");
+
+    dec.tick(released + 359);
+    expect(dec.text).toBe("");
+    expect(dec.buffer).toBe(".");
+
+    dec.tick(released + 360);
+    expect(dec.text).toBe("E");
+    expect(dec.buffer).toBe("");
+
+    // Word gap at the clamped gapWpm 10: 7 * 120 = 840 ms.
+    dec.tick(released + 839);
+    expect(dec.text).toBe("E");
+    dec.tick(released + 840);
+    expect(dec.text).toBe("E ");
+  });
+
+  it("setGapWpm changes the gap thresholds immediately (and stays clamped above wpm)", () => {
+    const dec = new MorseDecoder(15, 15);
+    const r1 = press(dec, 0, 40); // dot, 15 WPM symbol speed
+
+    dec.setGapWpm(5); // gapUnit becomes 240: letter gap 720, word gap 1680
+    expect(dec.gapUnit).toBe(240);
+    dec.tick(r1 + 719);
+    expect(dec.buffer).toBe(".");
+    expect(dec.text).toBe("");
+    dec.tick(r1 + 720);
+    expect(dec.text).toBe("E");
+    expect(dec.buffer).toBe("");
+    dec.tick(r1 + 1679);
+    expect(dec.text).toBe("E");
+    dec.tick(r1 + 1680);
+    expect(dec.text).toBe("E ");
+
+    // Speed the gaps back up: thresholds shrink immediately.
+    dec.setGapWpm(15);
+    expect(dec.gapUnit).toBe(80);
+    const r2 = press(dec, 3000, 40);
+    dec.tick(r2 + 239);
+    expect(dec.buffer).toBe(".");
+    expect(dec.text).toBe("E ");
+    dec.tick(r2 + 240);
+    expect(dec.text).toBe("E E");
+    expect(dec.buffer).toBe("");
+    dec.tick(r2 + 560 - 1);
+    expect(dec.text).toBe("E E");
+    dec.tick(r2 + 560);
+    expect(dec.text).toBe("E E ");
+
+    // A gapWpm above the current wpm is clamped instead of shortening gaps below symbol speed.
+    dec.setGapWpm(40);
+    expect(dec.gapUnit).toBe(80);
+    const r3 = press(dec, 5000, 40);
+    dec.tick(r3 + 239);
+    expect(dec.buffer).toBe(".");
+    dec.tick(r3 + 240);
+    expect(dec.text).toBe("E E E");
   });
 });

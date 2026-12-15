@@ -11,27 +11,32 @@ Local-only browser Morse code trainer/simulator: a procedural 3D straight telegr
 
 ## Timing rules
 
+Two speeds (Farnsworth-style spacing): **WPM** sets the symbol (dot/dash) speed, **Gap WPM** sets the spacing speed used for letter and word gaps.
+
 - WPM is user-adjustable: 5–40, integer step 1, default 15.
-- One unit = `1200 / WPM` ms (at 15 WPM: 80 ms).
-- On key release, press duration `d`: `d < 2 units` → dot `.`, otherwise dash `-` (exactly 2 units is a dash).
+- Gap WPM is user-adjustable: 2..WPM, integer step 1, default 5 (at default WPM 15). **Invariant: Gap WPM never exceeds WPM.** The decoder computes the effective gap WPM as `min(gapWpm, wpm)`, so a larger value is clamped rather than shortening gaps below the symbol speed.
+- Symbol unit = `1200 / WPM` ms (at 15 WPM: 80 ms).
+- Gap unit = `1200 / min(Gap WPM, WPM)` ms (at Gap 5: 240 ms).
+- On key release, press duration `d`: `d < 2 symbol units` → dot `.`, otherwise dash `-` (exactly 2 symbol units is a dash). Dot/dash classification uses WPM only, never Gap WPM.
 - Silence is measured from the most recent key release.
-- Letter commit: with a non-empty letter buffer and silence ≥ 3 units, look up the buffer in the Morse table and append the character to the text, or `?` if the pattern is unknown. Clear the buffer.
-- Word space: silence ≥ 7 units after a letter was committed appends one space ` `. Only once per gap. Never added if the text is empty or already ends with a space.
+- Letter commit: with a non-empty letter buffer and silence ≥ 3 gap units (at Gap 5: 720 ms), look up the buffer in the Morse table and append the character to the text, or `?` if the pattern is unknown. Clear the buffer.
+- Word space: silence ≥ 7 gap units (at Gap 5: 1680 ms) after a letter was committed appends one space ` `. Only once per gap. Never added if the text is empty or already ends with a space.
 - Pressing the key again cancels any pending gap timing; the new press starts/continues a letter.
-- Changing WPM takes effect immediately for subsequent timing.
+- Changing WPM or Gap WPM takes effect immediately for subsequent timing.
 
 ## Decoder API (`src/morse/decoder.ts`)
 
 Pure logic: no DOM, no three.js, no clock reads (all timestamps passed in, in ms).
 
-- `new MorseDecoder(wpm)`
+- `new MorseDecoder(wpm, gapWpm)`
 - `setWpm(wpm)`
+- `setGapWpm(gapWpm)`
 - `keyDown(t)` — ignore if already down.
 - `keyUp(t)` — ignore if not down; classifies the press and appends to the buffer.
 - `tick(t)` — evaluates letter-commit and word-space gap rules; called every frame.
 - `backspace()` — clears a non-empty buffer first, otherwise removes the last character of text.
 - `clear()` — resets buffer, text, and pending gap state.
-- Getters: `buffer` (e.g. `".-"`), `text`, `isDown`.
+- Getters: `unit` (`1200 / wpm`), `gapUnit` (`1200 / min(gapWpm, wpm)`), `buffer` (e.g. `".-"`), `text`, `isDown`.
 
 ## Morse table (`src/morse/table.ts`)
 
@@ -66,7 +71,7 @@ Pure logic: no DOM, no three.js, no clock reads (all timestamps passed in, in ms
 - Top: title "Morse Trainer" and hint "Click / tap / hold the key, or hold Space".
 - Decoded text panel: large monospace text with a blinking caret, wrapping long text.
 - Live buffer: current letter with `.` → `·` and `-` → `−`, plus faint preview (e.g. `→ A`) or `→ ?` when invalid.
-- Controls: WPM slider (5–40, default 15) with numeric value, Sound toggle ("Sound: on" / "Sound: off"), Backspace, Clear. Clicked buttons/inputs blur so Space always keys.
+- Controls: WPM slider (5–40, default 15) with numeric value; Gap WPM slider (min 2, max = current WPM, step 1, default 5) with numeric value and tooltip "Slower = longer pause allowed between symbols before a letter ends"; Sound toggle ("Sound: on" / "Sound: off"); Backspace; Clear. Moving the WPM slider updates the Gap WPM slider's max, and if Gap WPM is now above WPM it is lowered to equal WPM in both the slider and the decoder. Clicked buttons/inputs blur so Space always keys.
 - Reference chart: collapsed `<details><summary>Morse chart</summary>` with an A–Z and 0–9 grid.
 - Style: dark, vintage telegraph feel (brass/amber on near-black), system fonts only.
 - Frame loop: `requestAnimationFrame` → `decoder.tick(now)`, `scene.update(dt)`, render, and update text/buffer DOM only when values change.

@@ -27,7 +27,7 @@ export class TelegraphKeyScene {
   private readonly viewDirection = new THREE.Vector3(3.1, 2.45, -4.25).normalize();
   private readonly keyCenter = new THREE.Vector3(0, 0.15, -0.15);
   /** Bounding radius used to fit the whole key on screen. */
-  private readonly fitRadius = 2.85;
+  private readonly fitRadius = 2.95;
 
   private readonly onResize = (): void => this.resize();
 
@@ -222,7 +222,7 @@ export class TelegraphKeyScene {
     const distance = (radius / Math.min(tanV, tanH)) * 1.02;
 
     // 0.5 = screen centre; larger values push the key lower on screen.
-    const focusY = shortLandscape ? 0.7 : aspect >= 1 ? 0.61 : 0.56;
+    const focusY = shortLandscape ? 0.7 : aspect >= 1 ? 0.6 : 0.56;
     const visibleHeight = 2 * distance * tanV;
     const lift = (focusY - 0.5) * visibleHeight;
 

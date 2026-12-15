@@ -202,11 +202,19 @@ body {
   padding: 10px 14px;
 }
 
-.wpm-control {
+.sliders {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.slider-control {
   display: flex;
   align-items: center;
   gap: 10px;
-  flex: 1 1 220px;
+  flex: 1 1 auto;
   min-width: 0;
 }
 
@@ -215,7 +223,20 @@ body {
   font-weight: 700;
   letter-spacing: 0.14em;
   color: var(--brass);
-  min-width: 2.6em;
+  min-width: 5.4em;
+  white-space: nowrap;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
 }
 
 .wpm-value {
@@ -379,7 +400,7 @@ button[aria-pressed="true"] {
     gap: 8px 12px;
   }
 
-  .wpm-control {
+  .sliders {
     flex-basis: 100%;
   }
 
@@ -493,8 +514,14 @@ button[aria-pressed="true"] {
     padding: 8px 10px;
   }
 
-  .wpm-control {
+  .sliders {
     flex: 0 0 auto;
+    gap: 0;
+  }
+
+  .slider-control {
+    flex: 0 0 auto;
+    gap: 8px;
   }
 
   .buttons button {

@@ -29,11 +29,34 @@
       <div class="spacer" aria-hidden="true"></div>
 
       <section class="panel controls" aria-label="Controls">
-        <label class="wpm-control" for="wpm">
-          <span class="control-label">WPM</span>
-          <input id="wpm" type="range" min="5" max="40" step="1" value="15" />
-          <output id="wpm-value" for="wpm" class="wpm-value">15</output>
-        </label>
+        <div class="sliders">
+          <label class="slider-control wpm-control" for="wpm">
+            <span class="control-label">WPM</span>
+            <input id="wpm" type="range" min="5" max="40" step="1" value="15" />
+            <output id="wpm-value" for="wpm" class="wpm-value">15</output>
+          </label>
+          <label
+            class="slider-control gap-control"
+            for="gap-wpm"
+            title="Slower = longer pause allowed between symbols before a letter ends"
+          >
+            <span class="control-label">Gap WPM</span>
+            <input
+              id="gap-wpm"
+              type="range"
+              min="2"
+              max="15"
+              step="1"
+              value="5"
+              title="Slower = longer pause allowed between symbols before a letter ends"
+              aria-describedby="gap-wpm-hint"
+            />
+            <output id="gap-wpm-value" for="gap-wpm" class="wpm-value">5</output>
+            <span id="gap-wpm-hint" class="visually-hidden"
+              >Slower = longer pause allowed between symbols before a letter ends</span
+            >
+          </label>
+        </div>
         <div class="buttons">
           <button id="mute" type="button" aria-pressed="false">Sound: on</button>
           <button id="backspace" type="button">Backspace</button>
