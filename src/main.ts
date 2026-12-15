@@ -2,6 +2,7 @@ import "./style.css";
 import { Sidetone } from "./audio/sidetone";
 import { attachInput } from "./input";
 import { MorseDecoder } from "./morse/decoder";
+import { KeyPlayer } from "./morse/player";
 import { DECODE, MORSE } from "./morse/table";
 import { TelegraphKeyScene } from "./scene/key";
 
@@ -31,14 +32,88 @@ const decoder = new MorseDecoder(DEFAULT_WPM, DEFAULT_GAP_WPM);
 const sidetone = new Sidetone();
 const telegraphKey = new TelegraphKeyScene(sceneContainer);
 
+// --- Chart playback state + highlights ---
+let userHeld = false;
+let playingCell: HTMLButtonElement | null = null;
+let playingSymbols: HTMLSpanElement[] = [];
+let activeSymbolEl: HTMLSpanElement | null = null;
+
+function clearActiveSymbol(): void {
+  if (!activeSymbolEl) return;
+  activeSymbolEl.classList.remove("active");
+  activeSymbolEl = null;
+}
+
+function highlightSymbol(symbolIndex: number): void {
+  clearActiveSymbol();
+  const symbolEl = playingSymbols[symbolIndex];
+  if (!symbolEl) return;
+  symbolEl.classList.add("active");
+  activeSymbolEl = symbolEl;
+}
+
+function clearHighlights(): void {
+  clearActiveSymbol();
+  if (playingCell) playingCell.classList.remove("playing");
+  playingCell = null;
+  playingSymbols = [];
+}
+
+/** Keep the decoder's symbol speed in step with the WPM slider. */
+function syncDecoderWpm(): void {
+  decoder.setWpm(Number(wpmInput.value));
+}
+
+// --- Playback player: drives decoder, sidetone, 3D key, and chart highlights ---
+const player = new KeyPlayer({
+  down(t, symbolIndex) {
+    decoder.keyDown(t);
+    sidetone.start();
+    telegraphKey.setPressed(true);
+    highlightSymbol(symbolIndex);
+  },
+  up(t) {
+    decoder.keyUp(t);
+    sidetone.stop();
+    telegraphKey.setPressed(false);
+    clearActiveSymbol();
+  },
+  done() {
+    clearHighlights();
+    // A WPM change made mid-playback takes effect for the decoder once the
+    // letter that was already scheduled has finished.
+    syncDecoderWpm();
+  },
+});
+
+/**
+ * Abort an in-progress chart playback: discard its partial symbols from the
+ * decoder, release the key (visually and audibly), and drop highlights.
+ * Does nothing when no playback is active, so a pending user-keyed buffer is
+ * never disturbed by Backspace/Clear.
+ */
+function cancelPlayback(): void {
+  if (!player.active) return;
+  player.cancel();
+  decoder.cancelPending();
+  sidetone.stop();
+  telegraphKey.setPressed(false);
+  clearHighlights();
+  syncDecoderWpm();
+}
+
 // --- Input -> decoder, sidetone, 3D key ---
 attachInput(telegraphKey.domElement, {
   onDown(t) {
+    userHeld = true;
+    // A physical press during chart playback cancels it and starts fresh.
+    cancelPlayback();
     decoder.keyDown(t);
     sidetone.start();
     telegraphKey.setPressed(true);
   },
   onUp(t) {
+    userHeld = false;
     decoder.keyUp(t);
     sidetone.stop();
     telegraphKey.setPressed(false);
@@ -54,7 +129,9 @@ gapWpmInput.max = String(DEFAULT_WPM);
 
 wpmInput.addEventListener("input", () => {
   const wpm = Number(wpmInput.value);
-  decoder.setWpm(wpm);
+  // While a playback is running it keeps the schedule (and decoder symbol
+  // speed) it started with; done()/cancelPlayback() sync the decoder after.
+  if (!player.active) decoder.setWpm(wpm);
   wpmValueEl.textContent = String(wpm);
 
   // Gap WPM can never exceed WPM: lower its ceiling and clamp the current
@@ -84,36 +161,76 @@ muteButton.addEventListener("click", () => {
 });
 
 backspaceButton.addEventListener("click", () => {
+  cancelPlayback();
   decoder.backspace();
 });
 
 clearButton.addEventListener("click", () => {
+  cancelPlayback();
   decoder.clear();
 });
 
-// Drop focus from any clicked control so Space always keys instead of
-// re-triggering a button or nudging the range input.
+// Drop focus from any clicked control (including chart buttons) so Space
+// always keys instead of re-triggering the control or nudging a range input.
 document.addEventListener("click", (e) => {
   const target = e.target instanceof Element ? e.target : null;
   const control = target?.closest("button, input, summary");
   if (control instanceof HTMLElement) control.blur();
 });
 
-// --- Morse chart (A-Z, 0-9) ---
+// --- Morse chart (A-Z, 0-9): click a letter to play it on the key ---
 const toSymbols = (pattern: string): string => pattern.replace(/\./g, "·").replace(/-/g, "−");
+
+function playChartLetter(pattern: string, cell: HTMLButtonElement, symbols: HTMLSpanElement[]): void {
+  // Chart clicks are ignored while the user is physically holding the key.
+  if (userHeld) return;
+
+  if (player.active) {
+    // Cancel-and-replace: discard the in-progress letter's partial symbols.
+    cancelPlayback();
+  } else if (decoder.buffer.length > 0) {
+    // Not mid-playback, but an uncommitted letter is waiting (user-keyed, or
+    // a finished playback still inside its gap): commit it before appending.
+    decoder.commitPending();
+  }
+
+  playingCell = cell;
+  playingSymbols = symbols;
+  cell.classList.add("playing");
+
+  // Current WPM slider sets this letter's timing; later WPM changes only
+  // affect the next letter.
+  const unit = 1200 / Number(wpmInput.value);
+  player.play(pattern, unit, performance.now());
+}
 
 for (const char of "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789") {
   const pattern = MORSE[char];
   if (!pattern) continue;
-  const cell = document.createElement("div");
+
+  const cell = document.createElement("button");
+  cell.type = "button";
   cell.className = "chart-cell";
+  const spoken = [...pattern].map((symbol) => (symbol === "." ? "dot" : "dash")).join(" ");
+  cell.setAttribute("aria-label", `Play ${char}: ${spoken}`);
+
   const charEl = document.createElement("span");
   charEl.className = "chart-char";
   charEl.textContent = char;
+
   const patternEl = document.createElement("span");
   patternEl.className = "chart-pattern";
-  patternEl.textContent = toSymbols(pattern);
+  const symbols: HTMLSpanElement[] = [];
+  for (const symbol of pattern) {
+    const symbolEl = document.createElement("span");
+    symbolEl.className = "chart-sym";
+    symbolEl.textContent = symbol === "." ? "·" : "−";
+    symbols.push(symbolEl);
+    patternEl.appendChild(symbolEl);
+  }
+
   cell.append(charEl, patternEl);
+  cell.addEventListener("click", () => playChartLetter(pattern, cell, symbols));
   chartGrid.appendChild(cell);
 }
 
@@ -150,7 +267,11 @@ function frame(now: number): void {
   const dt = (now - lastFrame) / 1000;
   lastFrame = now;
 
-  decoder.tick(now);
+  const t = performance.now();
+  // Fire scheduled playback key events first so the decoder sees them before
+  // it evaluates gap timing for this frame.
+  player.tick(t);
+  decoder.tick(t);
   telegraphKey.update(dt);
   renderDecoded();
 

@@ -418,3 +418,122 @@ describe("MorseDecoder with a separate gap speed (Farnsworth spacing)", () => {
     expect(dec.text).toBe("E E E");
   });
 });
+
+describe("commitPending and cancelPending", () => {
+  it("commitPending commits once and the word space still follows after 7 gap units", () => {
+    const dec = new MorseDecoder(15, 5);
+    const released = press(dec, 0, 40); // dot
+
+    // Well before the normal 720 ms letter gap.
+    dec.tick(released + 100);
+    expect(dec.text).toBe("");
+    expect(dec.buffer).toBe(".");
+
+    dec.commitPending();
+    expect(dec.text).toBe("E");
+    expect(dec.buffer).toBe("");
+
+    // Calling it again must not commit a second time.
+    dec.commitPending();
+    expect(dec.text).toBe("E");
+    expect(dec.buffer).toBe("");
+
+    // No normal gap commit happens (buffer is empty); silence is unchanged.
+    dec.tick(released + 719);
+    expect(dec.text).toBe("E");
+    dec.tick(released + 720);
+    expect(dec.text).toBe("E");
+
+    // Word space still appears at 7 gap units (1680 ms) after the last release, once.
+    dec.tick(released + 1679);
+    expect(dec.text).toBe("E");
+    dec.tick(released + 1680);
+    expect(dec.text).toBe("E ");
+    dec.tick(released + 3000);
+    dec.tick(released + 9000);
+    expect(dec.text).toBe("E ");
+  });
+
+  it("commitPending decodes unknown patterns as '?' and works without a tick in between", () => {
+    const dec = new MorseDecoder(15, 5);
+    let last = 0;
+    for (let i = 0; i < 7; i++) {
+      last = press(dec, i * 120, 40);
+    }
+    expect(dec.buffer).toBe(".......");
+    dec.commitPending();
+    expect(dec.text).toBe("?");
+    expect(dec.buffer).toBe("");
+    // Word space still follows 7 gap units after the last release.
+    dec.tick(last + 1680);
+    expect(dec.text).toBe("? ");
+  });
+
+  it("commitPending on an empty buffer is a no-op", () => {
+    const dec = new MorseDecoder(15, 5);
+    dec.commitPending();
+    expect(dec.text).toBe("");
+    expect(dec.buffer).toBe("");
+    dec.tick(5000);
+    expect(dec.text).toBe("");
+
+    // After a normal commit, commitPending does nothing to existing text or the space rule.
+    press(dec, 10000, 40);
+    dec.tick(10000 + 40 + 720);
+    expect(dec.text).toBe("E");
+    dec.commitPending();
+    expect(dec.text).toBe("E");
+    dec.tick(10000 + 40 + 1680);
+    expect(dec.text).toBe("E ");
+    dec.commitPending();
+    expect(dec.text).toBe("E ");
+  });
+
+  it("cancelPending mid-press discards the buffer, releases the key, and leaves text untouched", () => {
+    const dec = new MorseDecoder(15, 5);
+    press(dec, 0, 40);
+    dec.tick(40 + 720);
+    expect(dec.text).toBe("E");
+
+    // A partial symbol, then hold the key down.
+    press(dec, 1000, 40); // "."
+    dec.keyDown(1200);
+    expect(dec.isDown).toBe(true);
+    expect(dec.buffer).toBe(".");
+
+    dec.cancelPending();
+    expect(dec.isDown).toBe(false);
+    expect(dec.buffer).toBe("");
+    expect(dec.text).toBe("E");
+
+    // No stale release/gap timing: nothing commits or adds a space later.
+    dec.tick(2000);
+    dec.tick(5000);
+    dec.tick(20000);
+    expect(dec.text).toBe("E");
+    expect(dec.buffer).toBe("");
+
+    // The next keyDown/keyUp works normally.
+    press(dec, 30000, 200); // dash
+    expect(dec.buffer).toBe("-");
+    dec.tick(30000 + 200 + 720);
+    expect(dec.text).toBe("ET");
+    expect(dec.buffer).toBe("");
+  });
+
+  it("cancelPending before any commit produces nothing at all", () => {
+    const dec = new MorseDecoder(15, 5);
+    dec.keyDown(0);
+    dec.keyUp(40);
+    expect(dec.buffer).toBe(".");
+
+    dec.cancelPending();
+    expect(dec.isDown).toBe(false);
+    expect(dec.buffer).toBe("");
+    expect(dec.text).toBe("");
+
+    dec.tick(10000);
+    expect(dec.text).toBe("");
+    expect(dec.buffer).toBe("");
+  });
+});

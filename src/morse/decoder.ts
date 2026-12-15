@@ -99,6 +99,31 @@ export class MorseDecoder {
     }
   }
 
+  /**
+   * Commit the current letter buffer immediately, as if the letter gap had
+   * elapsed: appends DECODE[buffer] ?? '?' and clears the buffer. The release
+   * timestamp is left in place so the normal word-space rule can still fire
+   * once after 7 gapUnits of silence; clearing the buffer prevents a second
+   * commit. An empty buffer is a no-op.
+   */
+  commitPending(): void {
+    if (this._buffer.length === 0) return;
+    this._text += DECODE[this._buffer] ?? "?";
+    this._buffer = "";
+  }
+
+  /**
+   * Abort pending keying without producing any output: release the key,
+   * discard the letter buffer, and clear all pending gap timing. Text is
+   * untouched.
+   */
+  cancelPending(): void {
+    this._isDown = false;
+    this._buffer = "";
+    this.releasedAt = null;
+    this.gapHandled = false;
+  }
+
   backspace(): void {
     if (this._buffer.length > 0) {
       this._buffer = "";
