@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0908" />
+    <title>Morse Trainer</title>
+  </head>
+  <body>
+    <div id="scene" aria-hidden="true"></div>
+
+    <div id="ui">
+      <header class="masthead">
+        <h1>Morse Trainer</h1>
+        <p class="hint">Click / tap / hold the key, or hold Space</p>
+      </header>
+
+      <section class="panel decoded-panel" aria-label="Decoded text">
+        <div class="panel-label">Decoded</div>
+        <div class="decoded-line" aria-live="polite"><span id="decoded-text"></span><span class="caret" aria-hidden="true"></span></div>
+      </section>
+
+      <section class="buffer-strip" aria-label="Current letter">
+        <span class="buffer-label">Letter</span>
+        <span id="buffer-pattern" class="buffer-pattern"></span>
+        <span id="buffer-preview" class="buffer-preview"></span>
+      </section>
+
+      <div class="spacer" aria-hidden="true"></div>
+
+      <section class="panel controls" aria-label="Controls">
+        <label class="wpm-control" for="wpm">
+          <span class="control-label">WPM</span>
+          <input id="wpm" type="range" min="5" max="40" step="1" value="15" />
+          <output id="wpm-value" for="wpm" class="wpm-value">15</output>
+        </label>
+        <div class="buttons">
+          <button id="mute" type="button" aria-pressed="false">Sound: on</button>
+          <button id="backspace" type="button">Backspace</button>
+          <button id="clear" type="button">Clear</button>
+        </div>
+      </section>
+
+      <details class="panel chart">
+        <summary>Morse chart</summary>
+        <div id="morse-chart" class="chart-grid"></div>
+      </details>
+    </div>
+
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
