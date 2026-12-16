@@ -32,6 +32,19 @@ body {
   color: var(--ink);
   font-family: var(--sans);
   -webkit-text-size-adjust: 100%;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+/* Selection stays available for text entry only. */
+input,
+textarea,
+[contenteditable="true"] {
+  -webkit-user-select: text;
+  user-select: text;
+  -webkit-touch-callout: default;
 }
 
 #scene {
@@ -181,7 +194,18 @@ body {
   word-break: break-word;
   color: var(--ink);
   cursor: text;
+  -webkit-user-select: text;
   user-select: text;
+}
+
+/* Touch devices must not start a long-press selection or magnifier while
+   holding the key; desktop keeps text selection in the decoded panel. */
+@media (pointer: coarse) {
+  .decoded-line {
+    -webkit-user-select: none;
+    user-select: none;
+    cursor: default;
+  }
 }
 
 .caret {

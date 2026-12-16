@@ -43,6 +43,8 @@ export function attachInput(canvas: HTMLCanvasElement, callbacks: InputCallbacks
   // --- Pointer (mouse + touch + pen) on the 3D canvas ---
   const onPointerDown = (e: PointerEvent): void => {
     if (e.pointerType === "mouse" && e.button !== 0) return;
+    // Belt-and-braces: drop any stray selection before starting to key.
+    window.getSelection()?.removeAllRanges();
     e.preventDefault();
     activePointerId = e.pointerId;
     try {
@@ -63,12 +65,25 @@ export function attachInput(canvas: HTMLCanvasElement, callbacks: InputCallbacks
     e.preventDefault();
   };
 
+  // Mobile long-press gestures (text selection, magnifier, callout) run off
+  // touchstart, not pointerdown: cancel the default there too. Pointer events
+  // still fire, so keying is unaffected. selectstart covers the same ground.
+  const onTouchStart = (e: TouchEvent): void => {
+    e.preventDefault();
+  };
+
+  const onSelectStart = (e: Event): void => {
+    e.preventDefault();
+  };
+
   canvas.style.touchAction = "none";
   canvas.addEventListener("pointerdown", onPointerDown);
   canvas.addEventListener("pointerup", onPointerEnd);
   canvas.addEventListener("pointercancel", onPointerEnd);
   canvas.addEventListener("lostpointercapture", onPointerEnd);
   canvas.addEventListener("contextmenu", onContextMenu);
+  canvas.addEventListener("touchstart", onTouchStart, { passive: false });
+  canvas.addEventListener("selectstart", onSelectStart);
 
   // --- Keyboard: Space ---
   const isSpace = (e: KeyboardEvent): boolean => e.code === "Space" || e.key === " ";
@@ -122,6 +137,8 @@ export function attachInput(canvas: HTMLCanvasElement, callbacks: InputCallbacks
     canvas.removeEventListener("pointercancel", onPointerEnd);
     canvas.removeEventListener("lostpointercapture", onPointerEnd);
     canvas.removeEventListener("contextmenu", onContextMenu);
+    canvas.removeEventListener("touchstart", onTouchStart);
+    canvas.removeEventListener("selectstart", onSelectStart);
     window.removeEventListener("keydown", onKeyDown);
     window.removeEventListener("keyup", onKeyUp);
     window.removeEventListener("blur", onBlur);
