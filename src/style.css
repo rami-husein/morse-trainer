@@ -19,6 +19,10 @@
   box-sizing: border-box;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 html,
 body {
   height: 100%;
@@ -84,6 +88,60 @@ body {
   font-size: clamp(0.78rem, 2.4vw, 0.92rem);
   color: var(--ink-dim);
   letter-spacing: 0.02em;
+}
+
+/* --- Mode toggle (Free play | Challenges) --- */
+.mode-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  margin-top: 8px;
+  padding: 3px;
+  border: 1px solid var(--panel-edge);
+  border-radius: 999px;
+  background: rgba(20, 15, 11, 0.74);
+  box-shadow: inset 0 1px 0 rgba(255, 220, 150, 0.06), 0 4px 14px rgba(0, 0, 0, 0.35);
+  pointer-events: auto;
+}
+
+.mode-btn {
+  min-height: 32px;
+  padding: 5px 14px;
+  border: 1px solid transparent;
+  border-radius: 999px;
+  background: transparent;
+  box-shadow: none;
+  color: var(--ink-dim);
+  font-family: var(--sans);
+  font-size: 0.8rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  text-shadow: none;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: color 120ms ease, background 120ms ease, box-shadow 120ms ease;
+}
+
+.mode-btn:hover {
+  color: var(--ink);
+  background: rgba(217, 165, 63, 0.12);
+  border-color: transparent;
+}
+
+.mode-btn[aria-pressed="true"] {
+  color: #22170a;
+  background: linear-gradient(180deg, #f2c96a, #cf9a34);
+  border-color: rgba(255, 226, 160, 0.65);
+  box-shadow: 0 0 12px rgba(255, 179, 71, 0.32), inset 0 1px 0 rgba(255, 245, 215, 0.5);
+}
+
+.mode-btn[aria-pressed="true"]:hover {
+  color: #150e05;
+}
+
+.mode-btn:focus-visible {
+  outline: 2px solid var(--brass-bright);
+  outline-offset: 2px;
 }
 
 .panel {
@@ -445,6 +503,295 @@ button[aria-pressed="true"] {
   transform: scale(1.3);
 }
 
+/* --- Challenges --- */
+.challenge-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 14px 12px;
+  border-color: rgba(255, 179, 71, 0.42);
+}
+
+.challenge-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  flex-wrap: wrap;
+}
+
+.challenge-progress {
+  font-family: var(--mono);
+  font-size: 0.76rem;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  color: var(--brass-bright);
+}
+
+.challenge-body {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.challenge-type {
+  text-align: center;
+  font-size: 0.68rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--brass);
+}
+
+.challenge-prompt {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 6px 16px;
+  min-height: 44px;
+}
+
+.challenge-word {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(1.9rem, 5vw, 2.5rem);
+  letter-spacing: 0.16em;
+  text-indent: 0.16em;
+  color: var(--ink);
+  text-shadow: 0 2px 10px rgba(0, 0, 0, 0.7);
+  line-height: 1.1;
+}
+
+.challenge-morse {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: baseline;
+  gap: 4px 1.1em;
+  font-family: var(--mono);
+  font-size: clamp(1.5rem, 4vw, 1.95rem);
+  font-weight: 700;
+  color: var(--amber);
+  line-height: 1.3;
+  text-shadow: 0 0 10px rgba(255, 179, 71, 0.25);
+}
+
+.challenge-morse-letter {
+  display: inline-block;
+  white-space: nowrap;
+}
+
+.challenge-play {
+  padding: 7px 18px;
+}
+
+.challenge-answer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+}
+
+#challenge-input {
+  flex: 0 1 280px;
+  min-width: 0;
+  width: 280px;
+  max-width: 100%;
+  min-height: 38px;
+  padding: 7px 10px;
+  font-family: var(--mono);
+  font-size: 1rem;
+  font-weight: 600;
+  letter-spacing: 0.08em;
+  color: var(--ink);
+  background: rgba(8, 6, 5, 0.82);
+  border: 1px solid var(--panel-edge-strong);
+  border-radius: 7px;
+  outline: none;
+}
+
+#challenge-input::placeholder {
+  color: var(--ink-faint);
+  font-weight: 500;
+  letter-spacing: 0.02em;
+}
+
+#challenge-input:focus {
+  border-color: var(--brass-bright);
+  box-shadow: 0 0 0 2px rgba(240, 192, 96, 0.35), 0 0 14px rgba(255, 179, 71, 0.2);
+}
+
+#challenge-input[readonly] {
+  color: var(--amber);
+  border-color: rgba(217, 165, 63, 0.3);
+}
+
+.challenge-feedback {
+  min-height: 1.3em;
+  text-align: center;
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: var(--ink-dim);
+  line-height: 1.3;
+}
+
+.challenge-feedback.ok {
+  color: var(--amber);
+  text-shadow: 0 0 12px rgba(255, 179, 71, 0.35);
+}
+
+.challenge-feedback.bad {
+  color: #e2795a;
+}
+
+.btn-accent {
+  padding: 8px 15px;
+  min-height: 38px;
+  color: #22170a;
+  background: linear-gradient(180deg, #f2c96a, #cf9a34);
+  border-color: rgba(255, 226, 160, 0.65);
+  font-weight: 700;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.4), 0 0 12px rgba(255, 179, 71, 0.2);
+}
+
+.btn-accent:hover {
+  color: #150e05;
+  border-color: #ffe2a0;
+  background: linear-gradient(180deg, #f7d27a, #d8a33c);
+}
+
+.ghost-btn {
+  padding: 5px 10px;
+  min-height: 30px;
+  font-size: 0.78rem;
+  color: var(--ink-dim);
+  background: transparent;
+  border: 1px solid var(--panel-edge);
+  box-shadow: none;
+}
+
+.ghost-btn:hover {
+  color: var(--ink);
+  border-color: var(--brass);
+  background: rgba(217, 165, 63, 0.1);
+}
+
+.ghost-btn.armed {
+  color: #ffd9a0;
+  border-color: var(--amber);
+  background: rgba(255, 179, 71, 0.16);
+}
+
+.challenge-results {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 8px;
+  text-align: center;
+}
+
+.results-title {
+  font-family: var(--serif);
+  font-weight: 700;
+  font-size: clamp(1.3rem, 4vw, 1.65rem);
+  letter-spacing: 0.03em;
+  color: var(--brass-bright);
+}
+
+.results-best {
+  font-family: var(--mono);
+  font-size: 0.86rem;
+  color: var(--ink-dim);
+}
+
+.new-best {
+  display: inline-block;
+  margin-left: 4px;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: linear-gradient(180deg, #f2c96a, #cf9a34);
+  color: #22170a;
+  font-family: var(--sans);
+  font-size: 0.72rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.results-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 3px 10px;
+  text-align: left;
+  max-height: min(27vh, 250px);
+  overflow-y: auto;
+}
+
+.results-list li {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 3px 7px;
+  border-radius: 5px;
+  background: rgba(217, 165, 63, 0.05);
+  font-size: 0.82rem;
+}
+
+.result-main {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.result-word {
+  font-family: var(--mono);
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--amber);
+}
+
+.result-type {
+  font-size: 0.74rem;
+  color: var(--ink-faint);
+}
+
+.result-points {
+  font-family: var(--mono);
+  font-weight: 600;
+  color: var(--ink);
+  white-space: nowrap;
+}
+
+.result-points.skipped {
+  font-family: var(--sans);
+  font-weight: 500;
+  font-style: italic;
+  color: var(--ink-faint);
+}
+
+.results-again {
+  align-self: center;
+}
+
+@media (min-width: 561px) {
+  .results-list {
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* On the results screen the decoded/buffer panels are not needed in Challenges
+   mode; hiding them gives the results list and the key more room. */
+#ui.challenges.showing-results .decoded-panel,
+#ui.challenges.showing-results .buffer-strip {
+  display: none;
+}
+
 /* --- Small / short screens --- */
 @media (max-width: 520px) {
   #ui {
@@ -473,6 +820,47 @@ button[aria-pressed="true"] {
 
   .buttons button {
     flex: 1 1 auto;
+  }
+
+  .challenge-panel {
+    padding: 8px 10px 10px;
+    gap: 5px;
+  }
+
+  .challenge-progress {
+    font-size: 0.72rem;
+  }
+
+  .challenge-word {
+    font-size: 1.65rem;
+  }
+
+  .challenge-prompt {
+    min-height: 38px;
+    gap: 4px 12px;
+  }
+
+  .challenge-morse {
+    font-size: 1.3rem;
+    gap: 3px 0.9em;
+  }
+
+  .challenge-answer {
+    gap: 6px;
+  }
+
+  #challenge-input {
+    flex: 1 1 100%;
+    width: 100%;
+    max-width: none;
+  }
+
+  .challenge-answer button {
+    flex: 1 1 auto;
+  }
+
+  .results-list {
+    max-height: 24vh;
   }
 }
 
@@ -510,7 +898,7 @@ button[aria-pressed="true"] {
   #ui {
     display: grid;
     grid-template-columns: minmax(0, 1fr) minmax(250px, 36%);
-    grid-template-rows: auto auto auto 1fr;
+    grid-template-rows: auto auto auto minmax(0, 1fr);
     align-content: start;
     gap: 6px 12px;
   }
@@ -523,15 +911,34 @@ button[aria-pressed="true"] {
   .masthead {
     grid-column: 1;
     grid-row: 1;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    min-width: 0;
     text-align: left;
   }
 
   .masthead h1 {
-    font-size: 1.25rem;
+    font-size: 1.2rem;
+    white-space: nowrap;
   }
 
+  /* No room for the hint line in short landscape; the mode toggle stays in reach. */
   .hint {
-    margin-top: 1px;
+    display: none;
+  }
+
+  .mode-toggle {
+    flex: 0 0 auto;
+    margin-top: 0;
+    margin-left: auto;
+    padding: 2px;
+  }
+
+  .mode-btn {
+    min-height: 28px;
+    padding: 4px 10px;
+    font-size: 0.76rem;
   }
 
   .decoded-panel {
@@ -587,11 +994,16 @@ button[aria-pressed="true"] {
     gap: 8px;
   }
 
+  .controls .buttons {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
   .buttons button {
     flex: 1 1 auto;
-    padding: 6px 10px;
-    min-height: 34px;
-    font-size: 0.8rem;
+    padding: 6px 6px;
+    min-height: 32px;
+    font-size: 0.72rem;
   }
 
   .chart {
@@ -615,5 +1027,127 @@ button[aria-pressed="true"] {
   .chart-grid {
     max-height: 46vh;
     padding: 8px 12px 12px;
+  }
+
+  /* Challenges in short landscape: the challenge panel sits in the right
+     column under the controls; the key gets the left column below the
+     decoded/buffer panels. */
+  #ui.challenges .challenge-panel {
+    grid-column: 2;
+    grid-row: 3 / span 2;
+    align-self: start;
+    min-height: 0;
+    max-height: 100%;
+    overflow-y: auto;
+    gap: 3px;
+    padding: 6px 9px 7px;
+  }
+
+  #ui.challenges .challenge-head {
+    gap: 3px 8px;
+    justify-content: flex-start;
+  }
+
+  #ui.challenges .challenge-progress {
+    flex: 1 0 100%;
+    font-size: 0.64rem;
+    letter-spacing: 0;
+    white-space: nowrap;
+  }
+
+  #ui.challenges .challenge-head .ghost-btn {
+    min-height: 24px;
+    padding: 2px 8px;
+    font-size: 0.7rem;
+  }
+
+  #ui.challenges .challenge-body {
+    gap: 3px;
+  }
+
+  #ui.challenges .challenge-type {
+    font-size: 0.6rem;
+  }
+
+  #ui.challenges .challenge-prompt {
+    min-height: 0;
+    gap: 4px 8px;
+  }
+
+  #ui.challenges .challenge-word {
+    font-size: 1.4rem;
+  }
+
+  #ui.challenges .challenge-morse {
+    gap: 2px 0.8em;
+    font-size: 0.84rem;
+    line-height: 1.25;
+  }
+
+  #ui.challenges .challenge-play {
+    padding: 4px 11px;
+  }
+
+  #ui.challenges .btn-accent {
+    min-height: 30px;
+    padding: 4px 11px;
+    font-size: 0.78rem;
+  }
+
+  #ui.challenges .ghost-btn {
+    min-height: 30px;
+    padding: 4px 9px;
+    font-size: 0.74rem;
+  }
+
+  #ui.challenges #challenge-input {
+    flex: 1 1 100px;
+    min-height: 30px;
+    width: auto;
+    padding: 4px 8px;
+    font-size: 0.9rem;
+  }
+
+  #ui.challenges .challenge-answer {
+    gap: 5px;
+  }
+
+  #ui.challenges .challenge-feedback {
+    min-height: 1.15em;
+    font-size: 0.78rem;
+  }
+
+  /* Results stay single-column with short rows in the narrow landscape panel. */
+  #ui.challenges .results-title {
+    font-size: 1.05rem;
+  }
+
+  #ui.challenges .results-best {
+    font-size: 0.76rem;
+  }
+
+  #ui.challenges .results-list {
+    grid-template-columns: 1fr;
+    gap: 2px;
+    max-height: 25vh;
+  }
+
+  #ui.challenges .results-list li {
+    padding: 2px 6px;
+    font-size: 0.76rem;
+  }
+
+  #ui.challenges .result-type {
+    display: none;
+  }
+}
+
+@media (max-height: 400px) and (min-aspect-ratio: 1/1) {
+  #ui.challenges .challenge-morse {
+    font-size: 0.78rem;
+  }
+
+  #ui.challenges .challenge-feedback {
+    min-height: 1.05em;
   }
 }

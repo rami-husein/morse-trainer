@@ -11,8 +11,12 @@
  * never the time of the tick that happens to fire them.
  */
 
+import { MORSE } from "./table";
+
 export interface PlayStep {
   symbolIndex: number;
+  /** Index of the letter within a word schedule (absent from buildSchedule steps). */
+  letterIndex?: number;
   downAt: number;
   upAt: number;
 }
@@ -48,6 +52,51 @@ export function buildSchedule(pattern: string, unit: number): PlayStep[] {
     const upAt = cursor + lengthUnits * unit;
     steps.push({ symbolIndex: i, downAt, upAt });
     cursor = upAt + SYMBOL_GAP_UNITS * unit;
+  }
+
+  return steps;
+}
+
+/**
+ * Build the key-down/key-up steps for a whole word (letters looked up in MORSE).
+ * - Inside a letter: dot = down 1 unit, dash = down 3 units, 1 unit of silence
+ *   between symbols (the same as buildSchedule).
+ * - Between letters: 3 * gapUnit ms of silence (Farnsworth spacing, matching
+ *   the decoder's letter gap).
+ *
+ * `symbolIndex` is the symbol's index within its own letter's pattern and
+ * `letterIndex` is the letter's index in the word. Characters not in MORSE are
+ * skipped (they do not consume a letter index).
+ *
+ * Example: buildWordSchedule("ET", 80, 240) →
+ *   [{ symbolIndex: 0, letterIndex: 0, downAt: 0, upAt: 80 },
+ *    { symbolIndex: 0, letterIndex: 1, downAt: 800, upAt: 1040 }]
+ */
+export function buildWordSchedule(word: string, unit: number, gapUnit: number): PlayStep[] {
+  const steps: PlayStep[] = [];
+  let cursor = 0;
+  let letterIndex = -1;
+
+  for (const raw of word.toUpperCase()) {
+    const pattern = MORSE[raw];
+    if (!pattern) continue;
+    letterIndex++;
+
+    // Letters after the first are separated from the previous letter by 3 gap units.
+    if (steps.length > 0) cursor += 3 * gapUnit;
+
+    const letterSteps = buildSchedule(pattern, unit);
+    let lastUp = cursor;
+    for (const step of letterSteps) {
+      steps.push({
+        symbolIndex: step.symbolIndex,
+        letterIndex,
+        downAt: cursor + step.downAt,
+        upAt: cursor + step.upAt,
+      });
+      lastUp = cursor + step.upAt;
+    }
+    cursor = lastUp;
   }
 
   return steps;
@@ -95,8 +144,16 @@ export class KeyPlayer {
 
   /** Schedule `pattern` starting at `startTime`; silently replaces any current schedule. */
   play(pattern: string, unit: number, startTime: number): void {
+    this.playSchedule(buildSchedule(pattern, unit), startTime);
+  }
+
+  /**
+   * Schedule arbitrary pre-built steps (e.g. from buildWordSchedule) starting
+   * at `startTime`; silently replaces any current schedule without callbacks.
+   */
+  playSchedule(steps: PlayStep[], startTime: number): void {
     const events: ScheduledEvent[] = [];
-    for (const step of buildSchedule(pattern, unit)) {
+    for (const step of steps) {
       events.push({ time: startTime + step.downAt, symbolIndex: step.symbolIndex, kind: "down" });
       events.push({ time: startTime + step.upAt, symbolIndex: step.symbolIndex, kind: "up" });
     }

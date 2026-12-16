@@ -1,5 +1,13 @@
 import * as THREE from "three";
 
+/** Free area of the viewport (in CSS pixels) the key should be framed inside. */
+export interface ViewRect {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
 /**
  * Procedural classic straight telegraph key rendered with three.js.
  *
@@ -26,8 +34,15 @@ export class TelegraphKeyScene {
   // Fixed 3/4 view direction (from the key toward the camera) and framing.
   private readonly viewDirection = new THREE.Vector3(3.1, 2.45, -4.25).normalize();
   private readonly keyCenter = new THREE.Vector3(0, 0.15, -0.15);
-  /** Bounding radius used to fit the whole key on screen. */
+  /** Bounding radius used for the whole-viewport fallback when no rect is set. */
   private readonly fitRadius = 2.95;
+  /** Approximate world-space extents of the key as seen from the fixed view. */
+  private readonly keyWidth = 5.6;
+  private readonly keyHeight = 2.6;
+  /** Fraction of the free rect the key may occupy. */
+  private readonly rectFit = 0.92;
+  /** Viewport rect (CSS px) the key must sit inside; null = fall back to whole viewport. */
+  private viewRect: ViewRect | null = null;
 
   private readonly onResize = (): void => this.resize();
 
@@ -181,6 +196,15 @@ export class TelegraphKeyScene {
     this.pressed = pressed;
   }
 
+  /**
+   * Tell the camera which part of the viewport is free of UI (CSS px) so the
+   * whole key is framed inside it. Pass null to frame on the whole viewport.
+   */
+  setViewRect(rect: ViewRect | null): void {
+    this.viewRect = rect;
+    this.resize();
+  }
+
   /** Advance the lever animation by dtSeconds and render one frame. */
   update(dtSeconds: number): void {
     const dt = Math.min(Math.max(dtSeconds, 0), 0.1);
@@ -200,33 +224,65 @@ export class TelegraphKeyScene {
     const height = this.container.clientHeight || window.innerHeight;
     if (width === 0 || height === 0) return;
     this.camera.aspect = width / height;
-    this.frameCamera(width / height, height);
+    this.frameCamera(width / height, width, height);
     this.camera.updateProjectionMatrix();
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
     this.renderer.setSize(width, height);
   }
 
   /**
-   * Fixed 3/4 view with no orbit controls. Pulls the camera back on narrow
-   * (portrait/phone) aspect ratios so the whole key stays in frame, and aims
-   * slightly above the key so it sits in the free band between the top and
-   * bottom UI panels rather than under them.
+   * Fixed 3/4 view with no orbit controls. When a view rect is set (the free
+   * area between the overlaid panels), the camera distance and aim point are
+   * chosen so the whole key fits inside that rect — centered in it and shifted
+   * left/right as needed. Without a rect (or if it is too small), falls back
+   * to fitting the key in the whole viewport slightly below centre.
    */
-  private frameCamera(aspect: number, height: number): void {
+  private frameCamera(aspect: number, width: number, height: number): void {
     const tanV = Math.tan(THREE.MathUtils.degToRad(this.camera.fov / 2));
     const tanH = tanV * aspect;
-    // Short landscape viewports use a compact two-column overlay, leaving a
-    // free band below the top panels rather than a tall central column.
-    const shortLandscape = aspect >= 1 && height < 561;
-    const radius = shortLandscape ? 3.05 : this.fitRadius;
-    const distance = (radius / Math.min(tanV, tanH)) * 1.02;
 
-    // 0.5 = screen centre; larger values push the key lower on screen.
-    const focusY = shortLandscape ? 0.7 : aspect >= 1 ? 0.6 : 0.56;
+    let distance: number;
+    let centerX = 0.5;
+    let centerY = aspect >= 1 ? 0.6 : 0.56;
+
+    const rect = this.viewRect;
+    if (rect) {
+      const left = THREE.MathUtils.clamp(rect.left, 0, width);
+      const right = THREE.MathUtils.clamp(rect.right, 0, width);
+      const top = THREE.MathUtils.clamp(rect.top, 0, height);
+      const bottom = THREE.MathUtils.clamp(rect.bottom, 0, height);
+      const rectW = right - left;
+      const rectH = bottom - top;
+      if (rectW >= 60 && rectH >= 40) {
+        // Distance needed to keep the key within the rect horizontally and vertically.
+        const dWidth = (this.keyWidth * width) / (2 * tanH * this.rectFit * rectW);
+        const dHeight = (this.keyHeight * height) / (2 * tanV * this.rectFit * rectH);
+        distance = Math.max(dWidth, dHeight);
+        centerX = (left + right) / 2 / width;
+        centerY = (top + bottom) / 2 / height;
+      } else {
+        distance = (this.fitRadius / Math.min(tanV, tanH)) * 1.02;
+      }
+    } else {
+      distance = (this.fitRadius / Math.min(tanV, tanH)) * 1.02;
+    }
+
+    // Aim at a point offset from the key centre so the key projects to
+    // (centerX, centerY) instead of the middle of the canvas.
     const visibleHeight = 2 * distance * tanV;
-    const lift = (focusY - 0.5) * visibleHeight;
+    const visibleWidth = visibleHeight * aspect;
+    const dx = (centerX - 0.5) * visibleWidth; // world units the key sits right of centre
+    const dy = (centerY - 0.5) * visibleHeight; // world units the key sits below centre
 
-    const target = this.keyCenter.clone().add(new THREE.Vector3(0, lift, 0));
+    const forward = this.viewDirection.clone().negate();
+    const worldUp = new THREE.Vector3(0, 1, 0);
+    const rightAxis = new THREE.Vector3().crossVectors(forward, worldUp).normalize();
+    const upAxis = new THREE.Vector3().crossVectors(rightAxis, forward).normalize();
+
+    const target = this.keyCenter
+      .clone()
+      .addScaledVector(upAxis, dy)
+      .addScaledVector(rightAxis, -dx);
     this.camera.position.copy(target).addScaledVector(this.viewDirection, distance);
     this.camera.lookAt(target);
   }

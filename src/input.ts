@@ -73,8 +73,25 @@ export function attachInput(canvas: HTMLCanvasElement, callbacks: InputCallbacks
   // --- Keyboard: Space ---
   const isSpace = (e: KeyboardEvent): boolean => e.code === "Space" || e.key === " ";
 
+  // Space must type normally in text fields (e.g. the decode challenge answer
+  // input): when one is focused, Space is ignored entirely here (no keying and
+  // no preventDefault). Range inputs and buttons are not text entry.
+  const NON_TEXT_INPUT_TYPES = new Set([
+    "range", "checkbox", "radio", "button", "submit", "reset", "color", "file", "image", "hidden",
+  ]);
+  const isTextEntry = (el: Element | null): boolean => {
+    if (!el) return false;
+    if (el instanceof HTMLTextAreaElement) return true;
+    if (el instanceof HTMLInputElement) {
+      const type = (el.getAttribute("type") ?? "text").toLowerCase();
+      return !NON_TEXT_INPUT_TYPES.has(type);
+    }
+    return el instanceof HTMLElement && el.isContentEditable;
+  };
+
   const onKeyDown = (e: KeyboardEvent): void => {
     if (!isSpace(e)) return;
+    if (isTextEntry(document.activeElement)) return;
     e.preventDefault();
     if (e.repeat) return;
     down("space");
@@ -82,6 +99,7 @@ export function attachInput(canvas: HTMLCanvasElement, callbacks: InputCallbacks
 
   const onKeyUp = (e: KeyboardEvent): void => {
     if (!isSpace(e)) return;
+    if (isTextEntry(document.activeElement)) return;
     e.preventDefault();
     up("space");
   };

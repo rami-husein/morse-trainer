@@ -10,25 +10,61 @@
     <div id="scene" aria-hidden="true"></div>
 
     <div id="ui">
-      <header class="masthead">
+      <header id="masthead" class="masthead">
         <h1>Morse Trainer</h1>
         <p class="hint">Click / tap / hold the key, or hold Space</p>
+        <div class="mode-toggle" role="group" aria-label="Game mode">
+          <button id="mode-free" class="mode-btn" type="button" aria-pressed="true">Free play</button>
+          <button id="mode-challenges" class="mode-btn" type="button" aria-pressed="false">Challenges</button>
+        </div>
       </header>
 
-      <section class="panel decoded-panel" aria-label="Decoded text">
+      <section id="decoded-panel" class="panel decoded-panel" aria-label="Decoded text">
         <div class="panel-label">Decoded</div>
         <div class="decoded-line" aria-live="polite"><span id="decoded-text"></span><span class="caret" aria-hidden="true"></span></div>
       </section>
 
-      <section class="buffer-strip" aria-label="Current letter">
+      <section id="buffer-strip" class="buffer-strip" aria-label="Current letter">
         <span class="buffer-label">Letter</span>
         <span id="buffer-pattern" class="buffer-pattern"></span>
         <span id="buffer-preview" class="buffer-preview"></span>
       </section>
 
+      <section id="challenge-panel" class="panel challenge-panel" aria-label="Challenge" hidden>
+        <div id="challenge-head" class="challenge-head">
+          <span id="challenge-progress" class="challenge-progress">Challenge 1 / 10 · Score 0 · Best —</span>
+          <button id="challenge-restart" type="button" class="ghost-btn">Restart run</button>
+        </div>
+        <div id="challenge-body" class="challenge-body">
+          <div id="challenge-type" class="challenge-type">Key this word</div>
+          <div class="challenge-prompt">
+            <div id="challenge-word" class="challenge-word"></div>
+            <div id="challenge-morse" class="challenge-morse" hidden></div>
+            <button id="challenge-play" type="button" class="btn-accent challenge-play" hidden>Play</button>
+          </div>
+          <div class="challenge-answer">
+            <label for="challenge-input" class="visually-hidden">Your answer</label>
+            <input
+              id="challenge-input"
+              type="text"
+              autocomplete="off"
+              autocapitalize="characters"
+              spellcheck="false"
+              placeholder="Type what you hear"
+              hidden
+            />
+            <button id="challenge-submit" type="button" class="btn-accent">Submit</button>
+            <button id="challenge-skip" type="button" class="ghost-btn">Skip</button>
+            <button id="challenge-next" type="button" class="btn-accent" hidden>Next</button>
+          </div>
+          <div id="challenge-feedback" class="challenge-feedback" role="status" aria-live="polite"></div>
+        </div>
+        <div id="challenge-results" class="challenge-results" hidden></div>
+      </section>
+
       <div class="spacer" aria-hidden="true"></div>
 
-      <section class="panel controls" aria-label="Controls">
+      <section id="controls" class="panel controls" aria-label="Controls">
         <div class="sliders">
           <label class="slider-control wpm-control" for="wpm">
             <span class="control-label">WPM</span>
@@ -64,7 +100,7 @@
         </div>
       </section>
 
-      <details class="panel chart">
+      <details id="chart-details" class="panel chart">
         <summary>Morse chart</summary>
         <div id="morse-chart" class="chart-grid"></div>
       </details>

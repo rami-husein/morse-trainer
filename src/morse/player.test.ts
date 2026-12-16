@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { MorseDecoder } from "./decoder";
-import { buildSchedule, KeyPlayer } from "./player";
+import { buildSchedule, buildWordSchedule, KeyPlayer } from "./player";
 
 // At unit 80 ms (15 WPM): dot = 80 ms, dash = 240 ms, symbol gap = 80 ms.
 const UNIT = 80;
@@ -52,6 +52,88 @@ describe("buildSchedule", () => {
     expect(buildSchedule("-.", 240)).toEqual([
       { symbolIndex: 0, downAt: 0, upAt: 720 },
       { symbolIndex: 1, downAt: 960, upAt: 1200 },
+    ]);
+  });
+});
+
+describe("buildWordSchedule", () => {
+  it("builds 'ET' at unit 80, gapUnit 240: E 0–80, T at 80 + 720 = 800–1040", () => {
+    expect(buildWordSchedule("ET", 80, 240)).toEqual([
+      { symbolIndex: 0, letterIndex: 0, downAt: 0, upAt: 80 },
+      { symbolIndex: 0, letterIndex: 1, downAt: 800, upAt: 1040 },
+    ]);
+  });
+
+  it("uses symbol unit gaps inside a letter and 3 * gapUnit between letters", () => {
+    // "A" = ".-": dot 0–80, 1 unit gap (80), dash 160–400.
+    expect(buildWordSchedule("A", 80, 240)).toEqual([
+      { symbolIndex: 0, letterIndex: 0, downAt: 0, upAt: 80 },
+      { symbolIndex: 1, letterIndex: 0, downAt: 160, upAt: 400 },
+    ]);
+
+    // "HI" = ".... ..": H 0–80, 160–240, 320–400, 480–560; gap 720 → I 1280–1360, 1440–1520.
+    expect(buildWordSchedule("HI", 80, 240)).toEqual([
+      { symbolIndex: 0, letterIndex: 0, downAt: 0, upAt: 80 },
+      { symbolIndex: 1, letterIndex: 0, downAt: 160, upAt: 240 },
+      { symbolIndex: 2, letterIndex: 0, downAt: 320, upAt: 400 },
+      { symbolIndex: 3, letterIndex: 0, downAt: 480, upAt: 560 },
+      { symbolIndex: 0, letterIndex: 1, downAt: 1280, upAt: 1360 },
+      { symbolIndex: 1, letterIndex: 1, downAt: 1440, upAt: 1520 },
+    ]);
+  });
+
+  it("matches a manual concatenation with symbol gaps at the symbol unit and letter gaps at 3 gapUnits", () => {
+    // At WPM 40 (unit 30) and gapWpm 5 (gapUnit 240): C = "-.-." then A = ".-".
+    // C: dash 0–90, dot 120–150, dash 180–270, dot 300–330; gap 720 → A starts at 1050:
+    // dot 1050–1080, dash 1110–1200.
+    expect(buildWordSchedule("CA", 30, 240)).toEqual([
+      { symbolIndex: 0, letterIndex: 0, downAt: 0, upAt: 90 },
+      { symbolIndex: 1, letterIndex: 0, downAt: 120, upAt: 150 },
+      { symbolIndex: 2, letterIndex: 0, downAt: 180, upAt: 270 },
+      { symbolIndex: 3, letterIndex: 0, downAt: 300, upAt: 330 },
+      { symbolIndex: 0, letterIndex: 1, downAt: 1050, upAt: 1080 },
+      { symbolIndex: 1, letterIndex: 1, downAt: 1110, upAt: 1200 },
+    ]);
+  });
+
+  it("upper/lower case give the same schedule, unknown characters are skipped, empty word gives []", () => {
+    expect(buildWordSchedule("et", 80, 240)).toEqual(buildWordSchedule("ET", 80, 240));
+    expect(buildWordSchedule("E T", 80, 240)).toEqual(buildWordSchedule("ET", 80, 240));
+    expect(buildWordSchedule("", 80, 240)).toEqual([]);
+    expect(buildWordSchedule("E!", 80, 240)).toEqual(buildWordSchedule("E", 80, 240));
+  });
+
+  it("feeds KeyPlayer.playSchedule: events fire in order with scheduled timestamps, done once", () => {
+    const { player, log } = makePlayer();
+    player.playSchedule(buildWordSchedule("ET", 80, 240), 1000);
+
+    player.tick(5000);
+    expect(log).toEqual([
+      ["down", 1000, 0],
+      ["up", 1080, 0],
+      ["down", 1800, 0], // T at 1000 + 800
+      ["up", 2040, 0],
+      ["done"],
+    ]);
+    expect(player.active).toBe(false);
+    player.tick(6000);
+    expect(log).toHaveLength(5);
+  });
+
+  it("playSchedule replaces an active schedule without callbacks and play() still works", () => {
+    const { player, log } = makePlayer();
+    player.playSchedule(buildWordSchedule("E", 80, 240), 0);
+    player.tick(0);
+    expect(log).toEqual([["down", 0, 0]]);
+
+    player.play("-", 80, 500); // existing play API (pattern "-" = dash) still works and replaces
+    expect(log).toEqual([["down", 0, 0]]);
+    player.tick(740);
+    expect(log).toEqual([
+      ["down", 0, 0],
+      ["down", 500, 0],
+      ["up", 740, 0],
+      ["done"],
     ]);
   });
 });
